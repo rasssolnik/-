@@ -700,3 +700,280 @@ project/
 │   └── picture.png         (заглушка, должна быть)
 ├── logo.ico                (иконка приложения, если есть)
 ├── logo.png                (логотип для главной формы)
+
+
+.....
+
+со всеми Изменениями 
+
+import tkinter as tk
+from tkinter import ttk, messagebox
+from PIL import Image, ImageTk
+import psycopg2
+import os
+
+# ==================== КОНФИГУРАЦИЯ БД ====================
+DB_CONFIG = {
+    'host': 'localhost',
+    'port': 5432,
+    'database': 'obuv_magazin',
+    'user': 'postgres',
+    'password': 'ТВОЙ_ПАРОЛЬ'          # ЗАМЕНИ
+}
+
+def get_db_connection():
+    return psycopg2.connect(**DB_CONFIG)
+
+# ==================== ПРИЛОЖЕНИЕ ====================
+class ShoeStoreApp:
+    def __init__(self, root):
+        self.root = root
+        self.root.title("Обувь - Магазин обуви")
+        self.root.geometry("1200x700")
+        self.current_user = None
+        
+        # Установка иконки приложения (Icon.ico)
+        if os.path.exists("logo.ico"):
+            self.root.iconbitmap("logo.ico")
+        elif os.path.exists("Icon.ico"):
+            self.root.iconbitmap("Icon.ico")
+        
+        self.show_login()
+    
+    # ==================== ОКНО ВХОДА ====================
+    def show_login(self):
+        self.clear_window()
+        
+        frame = tk.Frame(self.root, bg='white')
+        frame.place(relx=0.5, rely=0.4, anchor='center')
+        
+        # Логотип (Icon.png или logo.png)
+        logo_path = None
+        if os.path.exists("logo.png"):
+            logo_path = "logo.png"
+        elif os.path.exists("Icon.png"):
+            logo_path = "Icon.png"
+        elif os.path.exists("Icon.JPG"):
+            logo_path = "Icon.JPG"
+        
+        if logo_path:
+            try:
+                img = Image.open(logo_path)
+                img = img.resize((150, 80))
+                logo = ImageTk.PhotoImage(img)
+                logo_label = tk.Label(frame, image=logo, bg='white')
+                logo_label.image = logo
+                logo_label.grid(row=0, column=0, columnspan=2, pady=10)
+            except:
+                pass
+        
+        tk.Label(frame, text="Авторизация", font=("Times New Roman", 20, "bold"),
+                 bg='white', fg='black').grid(row=1, column=0, columnspan=2, pady=10)
+        
+        tk.Label(frame, text="Логин (email):", font=("Times New Roman", 12),
+                 bg='white').grid(row=2, column=0, padx=5, pady=5, sticky='e')
+        self.entry_login = tk.Entry(frame, font=("Times New Roman", 12), width=25)
+        self.entry_login.grid(row=2, column=1, padx=5, pady=5)
+        
+        tk.Label(frame, text="Пароль:", font=("Times New Roman", 12),
+                 bg='white').grid(row=3, column=0, padx=5, pady=5, sticky='e')
+        self.entry_password = tk.Entry(frame, show="*", font=("Times New Roman", 12), width=25)
+        self.entry_password.grid(row=3, column=1, padx=5, pady=5)
+        
+        btn_frame = tk.Frame(frame, bg='white')
+        btn_frame.grid(row=4, column=0, columnspan=2, pady=15)
+        
+        tk.Button(btn_frame, text="Войти", command=self.login,
+                  font=("Times New Roman", 11), bg='#7FFF00', width=10).pack(side='left', padx=5)
+        tk.Button(btn_frame, text="Войти как гость", command=self.guest_login,
+                  font=("Times New Roman", 11), bg='#00FA9A', width=15).pack(side='left', padx=5)
+    
+    # ==================== ЛОГИКА ВХОДА ====================
+    def login(self):
+        login = self.entry_login.get().strip()
+        password = self.entry_password.get().strip()
+        
+        if not login or not password:
+            messagebox.showerror("Ошибка", "Введите логин и пароль")
+            return
+        
+        try:
+            conn = get_db_connection()
+            cur = conn.cursor()
+            cur.execute("SELECT ФИО, Роль FROM Пользователь WHERE Логин=%s AND Пароль=%s",
+                        (login, password))
+            user = cur.fetchone()
+            cur.close()
+            conn.close()
+        except Exception as e:
+            messagebox.showerror("Ошибка БД", f"Не удалось подключиться:\n{e}")
+            return
+        
+        if user:
+            self.current_user = {'fio': user[0], 'role': user[1]}
+            self.show_products()
+        else:
+            messagebox.showerror("Ошибка", "Неверный логин или пароль")
+    
+    def guest_login(self):
+        self.current_user = {'fio': 'Гость', 'role': 'гость'}
+        self.show_products()
+    
+    # ==================== ГЛАВНЫЙ ЭКРАН ====================
+    def show_products(self):
+        self.clear_window()
+        
+        # Верхняя панель
+        top_frame = tk.Frame(self.root, bg='white')
+        top_frame.pack(fill='x', padx=10, pady=5)
+        
+        # Маленький логотип
+        logo_path = None
+        if os.path.exists("logo.png"):
+            logo_path = "logo.png"
+        elif os.path.exists("Icon.png"):
+            logo_path = "Icon.png"
+        
+        if logo_path:
+            try:
+                img = Image.open(logo_path)
+                img = img.resize((80, 40))
+                logo_small = ImageTk.PhotoImage(img)
+                logo_label = tk.Label(top_frame, image=logo_small, bg='white')
+                logo_label.image = logo_small
+                logo_label.pack(side='left', padx=5)
+            except:
+                pass
+        
+        tk.Label(top_frame, text="Каталог обуви", font=("Times New Roman", 18, "bold"),
+                 bg='white').pack(side='left', padx=20)
+        
+        tk.Label(top_frame, text=self.current_user['fio'], font=("Times New Roman", 10),
+                 bg='white', fg='gray').pack(side='right', padx=10)
+        
+        tk.Button(top_frame, text="Выйти", command=self.logout,
+                  font=("Times New Roman", 10), bg='#FFA07A').pack(side='right', padx=5)
+        
+        # Таблица товаров
+        columns = ('Артикул', 'Наименование', 'Категория', 'Цена', 'Скидка', 'Цена со скидкой', 'Кол-во', 'Фото')
+        self.tree = ttk.Treeview(self.root, columns=columns, show='headings', height=20)
+        
+        col_widths = {'Артикул': 100, 'Наименование': 180, 'Категория': 120, 'Цена': 100,
+                      'Скидка': 70, 'Цена со скидкой': 120, 'Кол-во': 80, 'Фото': 100}
+        for col in columns:
+            self.tree.heading(col, text=col)
+            self.tree.column(col, width=col_widths.get(col, 100))
+        
+        self.tree.pack(fill='both', expand=True, padx=10, pady=10)
+        
+        scroll_y = ttk.Scrollbar(self.root, orient='vertical', command=self.tree.yview)
+        scroll_y.pack(side='right', fill='y')
+        self.tree.configure(yscrollcommand=scroll_y.set)
+        
+        self.load_products()
+        self.tree.bind('<Double-1>', self.show_product_image)
+    
+    # ==================== ЗАГРУЗКА ТОВАРОВ ====================
+    def load_products(self):
+        for row in self.tree.get_children():
+            self.tree.delete(row)
+        
+        try:
+            conn = get_db_connection()
+            cur = conn.cursor()
+            cur.execute("""
+                SELECT Артикул, Наименование, Категория, Цена, Скидка, 
+                       КоличествоНаСкладе, Фото
+                FROM Товар
+                ORDER BY Наименование
+            """)
+            products = cur.fetchall()
+            cur.close()
+            conn.close()
+        except Exception as e:
+            messagebox.showerror("Ошибка БД", f"Не удалось загрузить товары:\n{e}")
+            return
+        
+        for prod in products:
+            artikul, name, category, price, discount, quantity, photo = prod
+            
+            if discount and discount > 0:
+                final_price = price * (100 - discount) / 100
+                price_display = f"{price:.2f}"
+                final_price_display = f"{final_price:.2f}"
+                discount_display = f"{discount}%"
+            else:
+                price_display = f"{price:.2f}"
+                final_price_display = ""
+                discount_display = "0%"
+            
+            item_id = self.tree.insert('', 'end', values=(
+                artikul, name, category, price_display, discount_display,
+                final_price_display, quantity, photo or ''
+            ))
+            
+            tags = []
+            if quantity == 0:
+                tags.append('out_of_stock')
+            elif discount and discount > 15:
+                tags.append('high_discount')
+            
+            if tags:
+                self.tree.item(item_id, tags=tuple(tags))
+        
+        self.tree.tag_configure('high_discount', background='#2E8B57')
+        self.tree.tag_configure('out_of_stock', background='#ADD8E6')
+    
+    # ==================== ПОКАЗ ФОТО (из папки photos) ====================
+    def show_product_image(self, event):
+        selected = self.tree.selection()
+        if not selected:
+            return
+        
+        values = self.tree.item(selected[0])['values']
+        artikul = values[0]
+        photo_name = values[7] if len(values) > 7 else ''
+        
+        # Ищем фото в папке photos
+        photo_path = None
+        if photo_name and os.path.exists(os.path.join('photos', photo_name)):
+            photo_path = os.path.join('photos', photo_name)
+        elif os.path.exists('photos/picture.png'):
+            photo_path = 'photos/picture.png'
+        
+        img_window = tk.Toplevel(self.root)
+        img_window.title(f"Фото товара {artikul}")
+        img_window.geometry("400x300")
+        
+        if photo_path:
+            try:
+                img = Image.open(photo_path)
+                img = img.resize((350, 250))
+                photo_img = ImageTk.PhotoImage(img)
+                label = tk.Label(img_window, image=photo_img)
+                label.image = photo_img
+                label.pack(padx=10, pady=10)
+            except Exception as e:
+                tk.Label(img_window, text=f"Ошибка загрузки:\n{e}").pack(padx=20, pady=20)
+        else:
+            tk.Label(img_window, text="Изображение отсутствует").pack(padx=20, pady=20)
+    
+    def logout(self):
+        self.current_user = None
+        self.show_login()
+    
+    def clear_window(self):
+        for widget in self.root.winfo_children():
+            widget.destroy()
+
+# ==================== ЗАПУСК ====================
+if __name__ == "__main__":
+    root = tk.Tk()
+    app = ShoeStoreApp(root)
+    root.mainloop()
+
+плюс апдейтнуть фото в постное
+
+UPDATE Товар SET Фото = '1.jpg' WHERE Артикул = 'А112Т4';
+UPDATE Товар SET Фото = '2.jpg' WHERE Артикул = 'F635R4';
+-- и так далее
